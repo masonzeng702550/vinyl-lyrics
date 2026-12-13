@@ -43,7 +43,7 @@ cd vinyl-lyrics
 
 裝好後，按 Spotify 播放列右下角的黑膠按鈕，或按 ⌥⌘L。
 
-可以只裝一部分（用一行安裝時，在最後加上 `bash -s -- --no-sound` 這樣的參數）：
+可以只裝一部分（用一行安裝時，把最後的 `bash` 換成 `bash -s -- --no-sound`）：
 
 ```bash
 ./install.sh --no-sound   # 不裝音效引擎

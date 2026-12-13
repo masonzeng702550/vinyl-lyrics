@@ -199,7 +199,7 @@ if [[ $RC -ne 0 ]] && echo "$OUT" | grep -qi "Cannot write\|operation not permit
     echo
     echo "  ✗ 終端機沒有權限修改 Spotify。"
     echo "    到「系統設定 › 隱私權與安全性 › App 管理」允許你的終端機 App，"
-    echo "    重新打開終端機後再執行一次 ./install.sh"
+    echo "    重新打開終端機後再執行一次安裝指令"
     exit 1
 elif [[ $RC -ne 0 ]] || echo "$OUT" | grep -qi "backup"; then
     echo "  第一次使用或 Spotify 剛更新，改用 backup apply…"
