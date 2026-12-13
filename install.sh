@@ -1,6 +1,9 @@
 #!/bin/bash
 # 黑膠歌詞 一鍵安裝
 #
+# 一行安裝（不用先下載專案）：
+#   curl -fsSL https://raw.githubusercontent.com/masonzeng702550/vinyl-lyrics/main/install.sh | bash
+#
 #   ./install.sh              安裝全部（黑膠歌詞畫面、MV 小幫手、音效引擎）
 #   ./install.sh --no-sound   不裝音效引擎
 #   ./install.sh --no-mv      不裝 MV 小幫手
@@ -9,19 +12,30 @@
 # 需要：macOS、已安裝 Spotify 和 Spicetify。音效引擎另外需要 macOS 14.2 以上，
 # 預設會從 GitHub Releases 下載編好的版本，不用另外裝開發工具。
 set -euo pipefail
-cd "$(dirname "$0")"
+REPO="${VL_REPO:-masonzeng702550/vinyl-lyrics}"
+
+# 用 curl ... | bash 執行時旁邊沒有專案檔案：先下載整個專案到暫存資料夾，再從那裡執行
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || pwd)"
+if [[ ! -f "$HERE/extension/vinyl-lyrics.js" ]]; then
+    [[ -z "${VL_BOOTSTRAPPED:-}" ]] || { echo "下載的專案不完整"; exit 1; }
+    SRC="$(mktemp -d)"
+    echo "› 下載黑膠歌詞…"
+    curl -fsSL "https://codeload.github.com/$REPO/tar.gz/refs/heads/main" | tar -xz -C "$SRC" --strip-components 1 ||
+        { echo "下載失敗，請檢查網路後再試一次"; exit 1; }
+    VL_BOOTSTRAPPED=1 exec bash "$SRC/install.sh" "$@"
+fi
+cd "$HERE"
 ROOT="$(pwd)"
 
 WANT_SOUND=1
 WANT_MV=1
 FORCE_BUILD=0
-REPO="${VL_REPO:-masonzeng702550/vinyl-lyrics}"
 for a in "$@"; do
     case "$a" in
         --no-sound) WANT_SOUND=0 ;;
         --no-mv) WANT_MV=0 ;;
         --build) FORCE_BUILD=1 ;;
-        -h|--help) sed -n 2,12p "$0"; exit 0 ;;
+        -h|--help) sed -n 2,15p "$0"; exit 0 ;;
         *) echo "不認得的參數：$a"; exit 1 ;;
     esac
 done

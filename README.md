@@ -27,15 +27,23 @@ Spotify 桌面版的全螢幕歌詞畫面：左邊是旋轉的黑膠唱片（中
 
 需要：[Spotify 桌面版](https://www.spotify.com/download/)、[Spicetify](https://spicetify.app)。
 
+打開「終端機」，貼上：
+
 ```bash
-git clone <這個 repo> vinyl-lyrics
+curl -fsSL https://raw.githubusercontent.com/masonzeng702550/vinyl-lyrics/main/install.sh | bash
+```
+
+或下載整個專案後執行：
+
+```bash
+git clone https://github.com/masonzeng702550/vinyl-lyrics.git
 cd vinyl-lyrics
 ./install.sh
 ```
 
 裝好後，按 Spotify 播放列右下角的黑膠按鈕，或按 ⌥⌘L。
 
-可以只裝一部分：
+可以只裝一部分（用一行安裝時，在最後加上 `bash -s -- --no-sound` 這樣的參數）：
 
 ```bash
 ./install.sh --no-sound   # 不裝音效引擎
@@ -45,10 +53,10 @@ cd vinyl-lyrics
 
 ### 第一次可能遇到的問題
 
-- **「Cannot write to Spotify's application files」**：到「系統設定 › 隱私權與安全性 › App 管理」允許你的終端機 App，重開終端機後再執行一次 `./install.sh`。
+- **「Cannot write to Spotify's application files」**：到「系統設定 › 隱私權與安全性 › App 管理」允許你的終端機 App，重開終端機後再執行一次安裝指令。
 - **音效引擎**：需要 macOS 14.2 以上。安裝程式會從 GitHub Releases 下載編好的版本（Apple 晶片和 Intel 都能用），會先核對檢查碼才使用，不用另外裝開發工具。下載失敗時，如果電腦有 Xcode Command Line Tools，會改成在本機編譯。想自己編譯可以用 `./install.sh --build`。
 - **第一次開啟音效**：macOS 會詢問是否允許「錄製系統音訊」，請按允許。音效引擎更新後可能會再問一次。
-- **Spotify 更新後畫面不見**：再執行一次 `./install.sh`。
+- **Spotify 更新後畫面不見**：再執行一次安裝指令，或只跑 `spicetify backup apply`。
 
 ## 安裝（Windows）
 
@@ -69,7 +77,7 @@ iwr -useb https://raw.githubusercontent.com/masonzeng702550/vinyl-lyrics/main/in
 macOS：
 
 ```bash
-./uninstall.sh
+curl -fsSL https://raw.githubusercontent.com/masonzeng702550/vinyl-lyrics/main/uninstall.sh | bash
 ```
 
 Windows（PowerShell）：
