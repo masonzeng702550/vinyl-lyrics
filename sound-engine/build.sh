@@ -17,7 +17,7 @@ trap 'rm -rf "$TMP"' EXIT
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 for A in $ARCHS; do
-    echo "› 編譯音效引擎（$A）"
+    echo "› 編譯音效引擎（${A}）"
     xcrun --sdk macosx swiftc -O -D PROCESS_TAP \
         -target "$A-apple-macos14.2" -sdk "$SDK" \
         -module-cache-path "$TMP/mc-$A" \
@@ -27,4 +27,4 @@ lipo -create "$TMP"/VinylSound-* -output "$APP/Contents/MacOS/VinylSound"
 cp Packaging/Info.plist "$APP/Contents/Info.plist"
 # 必須簽章（即使是 ad-hoc），macOS 才會把真正的系統聲音交給 process tap
 codesign --force --sign - --entitlements Packaging/VinylSound.entitlements "$APP" 2>&1 | { grep -v "replacing existing signature" || true; }
-echo "✓ $APP（$(lipo -archs "$APP/Contents/MacOS/VinylSound")）"
+echo "✓ ${APP}（$(lipo -archs "$APP/Contents/MacOS/VinylSound")）"

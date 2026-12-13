@@ -21,7 +21,12 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Build universal VinylSound.app
-        run: ./sound-engine/build.sh --universal "$RUNNER_TEMP/out"
+        run: |
+          ./sound-engine/build.sh --universal "$RUNNER_TEMP/out"
+          BIN="$RUNNER_TEMP/out/VinylSound.app/Contents/MacOS/VinylSound"
+          lipo -archs "$BIN" | grep -qw arm64
+          lipo -archs "$BIN" | grep -qw x86_64
+          codesign --verify --strict "$RUNNER_TEMP/out/VinylSound.app"
 
       - name: Package
         run: |
