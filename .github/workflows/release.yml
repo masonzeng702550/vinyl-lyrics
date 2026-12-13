@@ -1,0 +1,40 @@
+# 推上 v 開頭的 tag（例如 git tag v1.0.0 && git push --tags）時，
+# 編譯 Apple 晶片＋Intel 通用版的音效引擎，放到 GitHub Releases 給 install.sh 下載。
+name: Release sound engine
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要發布的版本（例如 v1.0.0）"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build universal VinylSound.app
+        run: ./sound-engine/build.sh --universal "$RUNNER_TEMP/out"
+
+      - name: Package
+        run: |
+          cd "$RUNNER_TEMP/out"
+          ditto -c -k --keepParent VinylSound.app VinylSound.zip
+          shasum -a 256 VinylSound.zip | awk '{print $1}' > VinylSound.zip.sha256
+          cat VinylSound.zip.sha256
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          cd "$RUNNER_TEMP/out"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --generate-notes
+          gh release upload "$TAG" VinylSound.zip VinylSound.zip.sha256 --clobber

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>Vinyl Sound</string>
+    <key>CFBundleDisplayName</key>
+    <string>黑膠音效引擎</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.vinyllyrics.sound</string>
+    <key>CFBundleExecutable</key>
+    <string>VinylSound</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.2</string>
+    <!-- 背景程式：沒有 Dock 圖示、沒有視窗 -->
+    <key>LSBackgroundOnly</key>
+    <true/>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>黑膠歌詞需要接收系統聲音，才能加上低音、空間感和立體寬度的效果。聲音只在你的電腦上處理，不會錄下或傳出去。</string>
+</dict>
+</plist>

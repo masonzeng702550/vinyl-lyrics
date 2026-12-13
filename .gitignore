@@ -1,0 +1,4 @@
+sound-engine/build/
+*.log
+cache.json
+.DS_Store
