@@ -28,6 +28,12 @@ CACHE_TTL = 30 * 24 * 3600  # 一個月後重新找一次
 MISS_TTL = 24 * 3600  # 沒找到的隔天再試
 ALLOWED_ORIGINS = {"https://xpui.app.spotify.com"}
 
+# Windows 用 pythonw.exe 在背景執行時沒有主控台，sys.stdout / sys.stderr 會是 None，改寫到記錄檔
+if sys.stdout is None or sys.stderr is None:
+    _log = open(os.path.join(DATA_DIR, "helper.log"), "a", encoding="utf-8", buffering=1)
+    sys.stdout = sys.stdout or _log
+    sys.stderr = sys.stderr or _log
+
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/126.0 Safari/537.36")
 

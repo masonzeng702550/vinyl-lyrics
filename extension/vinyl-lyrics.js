@@ -2,7 +2,7 @@
 // 左：旋轉黑膠（中心是專輯封面）＋唱針；右：同步歌詞（自動轉繁體）。
 // 背景：有設定 MV 就播 MV（低畫質＋毛玻璃），沒有或播不了就用主題純色。
 // 主題：依專輯封面自動配色，或手動選，可套用到全部歌曲或單一歌手。
-// 開啟：播放列上的黑膠按鈕，或 ⌥⌘L。關閉：Esc。
+// 開啟：播放列上的黑膠按鈕，或 ⌥⌘L（Windows：Ctrl+Alt+L）。關閉：Esc。
 (async function VinylLyrics() {
   // 開機紀錄：之後如果又失靈，可以從這裡看出卡在哪一步
   const BOOT_KEY = "vinyl-lyrics:boot";
@@ -67,6 +67,8 @@
     sound: { on: false, preset: "flat", bass: 0, mid: 0, treble: 0, space: 0, width: 0 },
   };
   const HELPER = "http://127.0.0.1:47823";
+  const IS_WIN = /Windows/i.test(navigator.userAgent);
+  const HOTKEY = IS_WIN ? "Ctrl+Alt+L" : "⌥⌘L";
   // 每個效果設定五個旋鈕：低音(dB)、中音(dB)、高音(dB)、空間感(0~1)、立體寬度(0~1)
   const SOUND_PRESETS = {
     flat:      { name: "原音",     bass: 0,  mid: 0,  treble: 0,  space: 0,    width: 0 },
@@ -903,7 +905,9 @@
     });
     let note = "";
     if (engineUp === true) note = "音效引擎已連線：低音、空間感、寬度由引擎處理（會影響整台電腦的聲音），中音、高音由 Spotify 等化器處理。";
-    else if (engineUp === false) note = "目前只用 Spotify 等化器。沒有偵測到音效引擎（用 install.sh 安裝後會在背景自動執行），裝好就能多出更紮實的低音、空間感和立體寬度。";
+    else if (engineUp === false) note = IS_WIN
+      ? "Windows 版只用 Spotify 等化器調整低音、中音、高音。空間感和立體寬度需要音效引擎，目前只支援 Mac。"
+      : "目前只用 Spotify 等化器。沒有偵測到音效引擎（用 install.sh 安裝後會在背景自動執行），裝好就能多出更紮實的低音、空間感和立體寬度。";
     if (s.on && s.preset === "custom") note = "自訂效果。" + note;
     $(".vl-snd-note").textContent = note;
   }
@@ -1447,7 +1451,7 @@
   elTrack.addEventListener("pointercancel", endDrag);
 
   const onKey = (e) => {
-    if (e.altKey && e.metaKey && (e.key === "l" || e.key === "L" || e.code === "KeyL")) {
+    if (e.altKey && (IS_WIN ? e.ctrlKey && !e.metaKey : e.metaKey) && (e.key === "l" || e.key === "L" || e.code === "KeyL")) {
       e.preventDefault();
       toggle();
       return;
@@ -1519,8 +1523,8 @@
     btn.removeAttribute("aria-pressed");
     btn.removeAttribute("data-active");
     btn.id = BTN_ID;
-    btn.setAttribute("aria-label", "黑膠歌詞（⌥⌘L）");
-    btn.title = "黑膠歌詞（⌥⌘L）";
+    btn.setAttribute("aria-label", `黑膠歌詞（${HOTKEY}）`);
+    btn.title = `黑膠歌詞（${HOTKEY}）`;
     btn.innerHTML = '<span aria-hidden="true" style="display:flex">' + ICON + "</span>";
     btn.removeAttribute("disabled");
     btn.removeAttribute("aria-disabled");

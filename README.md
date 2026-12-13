@@ -12,9 +12,20 @@ Spotify 桌面版的全螢幕歌詞畫面：左邊是旋轉的黑膠唱片（中
   - 有裝音效引擎時：低音、空間感、寬度在系統層處理，效果比較紮實。
   - 沒裝時：只用 Spotify 內建等化器（沒有空間感和寬度）。
 
-## 安裝
+## 支援的系統
 
-需要：macOS、[Spotify 桌面版](https://www.spotify.com/download/)、[Spicetify](https://spicetify.app)。
+| 功能 | macOS | Windows |
+|---|---|---|
+| 黑膠、同步歌詞、配色、迷你控制、置中 | ✅ | ✅ |
+| MV 背景（手動貼連結） | ✅ | ✅ |
+| 自動找 MV | ✅ | ✅（需要 Python 3） |
+| 音效：低音、中音、高音（Spotify 等化器） | ✅ | ✅ |
+| 音效：空間感、立體寬度、更紮實的低音（音效引擎） | ✅（macOS 14.2 以上） | ❌ |
+| 快捷鍵 | ⌥⌘L | Ctrl+Alt+L |
+
+## 安裝（macOS）
+
+需要：[Spotify 桌面版](https://www.spotify.com/download/)、[Spicetify](https://spicetify.app)。
 
 ```bash
 git clone <這個 repo> vinyl-lyrics
@@ -39,10 +50,32 @@ cd vinyl-lyrics
 - **第一次開啟音效**：macOS 會詢問是否允許「錄製系統音訊」，請按允許。音效引擎更新後可能會再問一次。
 - **Spotify 更新後畫面不見**：再執行一次 `./install.sh`。
 
+## 安裝（Windows）
+
+需要：[Spotify 桌面版](https://www.spotify.com/download/)（**不能**是 Microsoft Store 版）、[Spicetify](https://spicetify.app)。想自動找 MV 的話，另外安裝 [Python 3](https://www.python.org/downloads/)。
+
+打開 PowerShell，貼上：
+
+```powershell
+iwr -useb https://raw.githubusercontent.com/masonzeng702550/vinyl-lyrics/main/install.ps1 | iex
+```
+
+或下載整個專案後，在資料夾裡執行 `.\install.ps1`（加 `-NoMV` 不裝 MV 小幫手）。如果出現「無法載入，因為這個系統上已停用指令碼執行」，先執行 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`。
+
+裝好後，按 Spotify 播放列右下角的黑膠按鈕，或按 Ctrl+Alt+L。
+
 ## 移除
+
+macOS：
 
 ```bash
 ./uninstall.sh
+```
+
+Windows（PowerShell）：
+
+```powershell
+iwr -useb https://raw.githubusercontent.com/masonzeng702550/vinyl-lyrics/main/uninstall.ps1 | iex
 ```
 
 背景程式會停止，安裝的檔案會刪除，Spotify 會還原。
@@ -52,8 +85,8 @@ cd vinyl-lyrics
 | 部分 | 內容 | 安裝位置 |
 |---|---|---|
 | `extension/vinyl-lyrics.js` | 黑膠歌詞畫面（Spicetify 擴充） | `~/.config/spicetify/Extensions/` |
-| `mv-helper/mv_helper.py` | MV 小幫手：用你的網路搜尋 YouTube，挑出官方 MV | `~/Library/Application Support/VinylLyrics/`，開機自動執行 |
-| `sound-engine/` | 音效引擎（Swift）：處理系統聲音的低音、空間感、立體寬度、限幅器 | 同上，`VinylSound.app`，開機自動執行 |
+| `mv-helper/mv_helper.py` | MV 小幫手：用你的網路搜尋 YouTube，挑出官方 MV | Mac：`~/Library/Application Support/VinylLyrics/`；Windows：`%LOCALAPPDATA%\VinylLyrics\`。開機自動執行 |
+| `sound-engine/` | 音效引擎（Swift，只有 Mac）：處理系統聲音的低音、空間感、立體寬度、限幅器 | Mac 同上，`VinylSound.app`，開機自動執行 |
 
 背景程式都只在本機 `127.0.0.1` 執行（MV 小幫手 47823、音效引擎 47824），而且只接受 Spotify 的要求。
 
