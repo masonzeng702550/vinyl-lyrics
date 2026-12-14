@@ -115,8 +115,18 @@ final class ProcessTapRouter: SystemAudioRouter {
     private var cbIn = 0, cbOut = 0
     private var inPeak: Float = 0, outPeak: Float = 0
     private var statsTimer: DispatchSourceTimer?
+    private var watchdog: DispatchSourceTimer?
+    private var restarting = false
 
-    init(dsp: RealtimeDSP) { self.dsp = dsp }
+    init(dsp: RealtimeDSP) {
+        self.dsp = dsp
+        // 換輸出裝置（接上或拔掉耳機、AirPods 斷線）時 AVAudioEngine 會自己停掉，
+        // 但系統聲音仍被 tap 靜音，結果就是完全沒聲音。這時要整個重新接一次。
+        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange,
+                                               object: engine, queue: .main) { [weak self] _ in
+            self?.scheduleRestart("output device changed")
+        }
+    }
     deinit { scratch.deallocate() }
 
     func start() throws {
@@ -157,12 +167,14 @@ final class ProcessTapRouter: SystemAudioRouter {
         try startPlayback()
 
         isActive = true
+        startWatchdog()
         log.info("decoupled routing active")
         if debugStats { startStatsTimer() }
     }
 
     func stop() {
         statsTimer?.cancel(); statsTimer = nil
+        watchdog?.cancel(); watchdog = nil
         engine.stop()
         if let s = sourceNode { engine.detach(s); sourceNode = nil }
         if let procID = ioProcID, aggregateID != 0 {
@@ -173,6 +185,37 @@ final class ProcessTapRouter: SystemAudioRouter {
         if tapID != 0 { AudioHardwareDestroyProcessTap(tapID) }
         ioProcID = nil; aggregateID = 0; tapID = 0; isActive = false
         log.info("routing stopped")
+    }
+
+    // MARK: Recovery
+
+    /// 重新建立 tap 和播放，讓聲音改送到現在的預設輸出裝置。
+    private func scheduleRestart(_ reason: String) {
+        guard isActive, !restarting else { return }
+        restarting = true
+        NSLog("[VinylSound] restarting routing: \(reason)")
+        // 等裝置切換完成再重接，太快會拿到舊的格式
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            guard let self else { return }
+            self.restarting = false
+            guard self.isActive else { return }
+            self.stop()
+            do { try self.start() } catch {
+                NSLog("[VinylSound] restart failed: \(error)")
+            }
+        }
+    }
+
+    /// 保險：播放引擎不明原因停掉時（沒有收到通知），兩秒內自動接回去。
+    private func startWatchdog() {
+        let t = DispatchSource.makeTimerSource(queue: .main)
+        t.schedule(deadline: .now() + 2, repeating: 2)
+        t.setEventHandler { [weak self] in
+            guard let self, self.isActive, !self.engine.isRunning else { return }
+            self.scheduleRestart("playback engine stopped")
+        }
+        t.resume()
+        watchdog = t
     }
 
     // MARK: Capture
