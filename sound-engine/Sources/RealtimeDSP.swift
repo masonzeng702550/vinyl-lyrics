@@ -4,11 +4,11 @@ import Foundation
 ///
 /// Per-sample chain: low-shelf **bass** + **harmonic** drive → stereo **width**
 /// → **space** (room-scaled feedback delay) → loudness guard → sleep fade →
-/// auto-headroom + trim → soft-knee limiter. Block-rate smoothing keeps changes
-/// click-free; no locks on the audio thread.
+/// auto-headroom + trim → look-ahead peak limiter. Block-rate smoothing keeps
+/// changes click-free; no locks on the audio thread.
 public final class RealtimeDSP {
 
-    private let sampleRate: Double
+    private var sampleRate: Double
 
     // Targets (from UI) and their smoothed running values.
     private var tgtBassGain = 6.0, curBassGain = 6.0
@@ -27,7 +27,7 @@ public final class RealtimeDSP {
 
     // Harmonic-bass one-pole low-pass state.
     private var bLpL = 0.0, bLpR = 0.0
-    private let bLpCoeff: Double            // ~120 Hz
+    private var bLpCoeff: Double            // ~120 Hz
 
     // Space cross-feed delay (stereo) with feedback for a room tail.
     private let delayCap = 4096
@@ -46,17 +46,49 @@ public final class RealtimeDSP {
     private var grEnv = 1.0
     public var masterGainTarget = 1.0
     private var masterGain = 1.0
-    private let fadeStep: Double
+    private var fadeStep: Double
+
+    // MARK: Look-ahead limiter
+    // 舊版是逐點的軟削波：低音一推到頂，整首歌（包括人聲）都會跟著被削，
+    // 聽起來「炸」。改成先看 2 ms 後的峰值、提早把音量平順地壓下來，
+    // 壓的速度比低音週期慢，所以不會把低音的波形削壞，也不會調變人聲。
+    private static let limCap = 1024
+    private let limL: UnsafeMutablePointer<Double>
+    private let limR: UnsafeMutablePointer<Double>
+    private var limPos = 0
+    private var limLen = 96                  // look-ahead（2 ms）
+    private var limHold = 0                  // 還要維持目前壓縮量幾個樣本
+    private var limTarget = 1.0, limEnv = 1.0
+    private var limAttack = 0.0, limRelease = 0.0
+    private static let ceiling = 0.891       // -1 dBFS，留給後面的轉換器一點空間
 
     public init(sampleRate: Double = 48_000) {
         self.sampleRate = sampleRate
-        self.fadeStep = 1.0 / (3.0 * sampleRate)
-        self.bLpCoeff = 1.0 - exp(-2.0 * Double.pi * 120.0 / sampleRate)
+        self.fadeStep = 0
+        self.bLpCoeff = 0
         dL = .allocate(capacity: delayCap); dL.initialize(repeating: 0, count: delayCap)
         dR = .allocate(capacity: delayCap); dR.initialize(repeating: 0, count: delayCap)
+        limL = .allocate(capacity: Self.limCap); limL.initialize(repeating: 0, count: Self.limCap)
+        limR = .allocate(capacity: Self.limCap); limR.initialize(repeating: 0, count: Self.limCap)
+        setSampleRate(sampleRate)
     }
 
-    deinit { dL.deallocate(); dR.deallocate() }
+    deinit { dL.deallocate(); dR.deallocate(); limL.deallocate(); limR.deallocate() }
+
+    /// 依實際的取樣率重算係數（裝置不是 48 kHz 時，低音頻率才會對）。
+    /// 只能在音訊沒在跑的時候呼叫。
+    public func setSampleRate(_ sr: Double) {
+        sampleRate = sr
+        fadeStep = 1.0 / (3.0 * sr)
+        bLpCoeff = 1.0 - exp(-2.0 * Double.pi * 120.0 / sr)
+        limLen = Swift.min(Self.limCap - 1, Int(sr * 0.002))
+        // 起音要在 look-ahead 內壓到位；釋放 150 ms，比低音週期長很多
+        limAttack = 1.0 - exp(-1.0 / (Double(limLen) / 4.0))
+        limRelease = 1.0 - exp(-1.0 / (sr * 0.15))
+        limL.update(repeating: 0, count: Self.limCap)
+        limR.update(repeating: 0, count: Self.limCap)
+        limPos = 0; limHold = 0; limTarget = 1; limEnv = 1
+    }
 
     /// Update targets from the current effect parameters.
     public func apply(_ p: EffectParams) {
@@ -168,9 +200,36 @@ public final class RealtimeDSP {
             masterGain = Swift.min(masterGainTarget, masterGain + fadeStep * 4)
         }
 
-        // 7. Auto-headroom + trim, then a transparent soft-knee limiter.
+        // 7. Auto-headroom + trim, then the look-ahead limiter.
         let gain = grEnv * masterGain * trim * autoGain
-        return (Self.softLimit(l * gain), Self.softLimit(r * gain))
+        return limit(l * gain, r * gain)
+    }
+
+    @inline(__always)
+    private func limit(_ l: Double, _ r: Double) -> (Double, Double) {
+        // 這個樣本需要壓多少（左右一起壓，聲像才不會飄）
+        let peak = Swift.max(abs(l), abs(r))
+        let need = peak > Self.ceiling ? Self.ceiling / peak : 1.0
+        if need <= limTarget {
+            limTarget = need
+            limHold = limLen + Int(sampleRate * 0.02)   // 維持到峰值過去再多 20 ms
+        } else if limHold > 0 {
+            limHold -= 1
+        } else {
+            limTarget = need
+        }
+        if limTarget < limEnv {
+            limEnv += (limTarget - limEnv) * limAttack
+        } else {
+            limEnv += (limTarget - limEnv) * limRelease
+        }
+        // 延遲 look-ahead 長度後再輸出，讓壓縮比峰值先到
+        let rd = (limPos - limLen + Self.limCap) % Self.limCap
+        let ol = limL[rd] * limEnv, or = limR[rd] * limEnv
+        limL[limPos] = l; limR[limPos] = r
+        limPos = (limPos + 1) % Self.limCap
+        // 萬一還有漏網的峰值，最後用軟削波兜住（正常情況幾乎碰不到）
+        return (Self.softLimit(ol), Self.softLimit(or))
     }
 
     /// RBJ low-shelf coefficients, normalized by a0. With `gainDB == 0` this is
@@ -198,7 +257,7 @@ public final class RealtimeDSP {
     /// are tamed (no global tanh distortion).
     @inline(__always)
     static func softLimit(_ x: Double) -> Double {
-        let t = 0.75
+        let t = 0.95
         let a = abs(x)
         if a <= t { return x }
         let comp = t + (1 - t) * tanh((a - t) / (1 - t))
